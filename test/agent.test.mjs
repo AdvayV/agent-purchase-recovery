@@ -4,6 +4,7 @@ import { mkdtempSync, rmdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPurchaseAgent } from '../src/agent.mjs';
+import { createOpenAIPlanner } from '../src/openai-planner.mjs';
 import { demoApproval, simulatedMerchants } from '../examples/merchants.mjs';
 
 const purchaseId = demoApproval.purchaseId;
@@ -132,4 +133,24 @@ test('a delayed planner cannot dispatch after the approval expires', async t => 
   agent.approve({ ...demoApproval, expiresAt: '2026-11-30T12:01:00Z' });
   assert.equal((await agent.run(purchaseId)).status, 'expired');
   assert.equal(calls.length, 0);
+});
+
+test('the hosted planner requests structured output and reads the assistant result', async () => {
+  const planner = createOpenAIPlanner({
+    model: 'fixture-model', apiKey: 'fixture',
+    request: async (url, options) => {
+      assert.equal(url, 'https://api.openai.com/v1/responses');
+      const body = JSON.parse(options.body);
+      assert.equal(body.text.format.strict, true);
+      assert.equal(body.store, false);
+      assert.deepEqual(JSON.parse(body.input).offers, [{ index: 0, amountMinor: 100, refundable: true }]);
+      return new Response(JSON.stringify({
+        status: 'completed',
+        output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '{"index":0}' }] }],
+      }));
+    },
+  });
+  assert.equal(await planner({
+    approval: demoApproval, offers: [{ amountMinor: 100, refundable: true, quoteId: 'internal-quote' }],
+  }), 0);
 });

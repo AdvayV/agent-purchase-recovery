@@ -3,10 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=22.13"
-  },
-  "exports": "./src/agent.mjs",
+  "engines": { "node": ">=22.13" },
+  "exports": { ".": "./src/agent.mjs", "./openai-planner": "./src/openai-planner.mjs" },
   "scripts": {
     "demo": "node examples/demo.mjs",
     "test": "node --test"
